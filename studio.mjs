@@ -6,6 +6,7 @@ import { readFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { openArchive } from './archive.mjs';
 import { searchBlog, templatePath } from './blog.mjs';
+import { generatePhoneNumbers } from './phone.mjs';
 
 const origin = 'https://fakedetail.com';
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -135,12 +136,16 @@ if (process.argv.includes('--capture')) {
       res.writeHead(421).end('Open ' + local);
       return;
     }
-    if (!['GET', 'HEAD'].includes(req.method)) {
-      res.writeHead(501).end('This operation needs a local backend.');
-      return;
-    }
     try {
       const url = new URL(req.url, local);
+      if (req.method === 'POST' && url.pathname === '/assets/ajax/fake-phone-number.php') {
+        await generatePhoneNumbers(req, res);
+        return;
+      }
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        res.writeHead(501).end('This operation needs a local backend.');
+        return;
+      }
       const key = publicKey(url);
       if (key === null) {
         res.writeHead(404).end('Unavailable local route');
@@ -153,6 +158,11 @@ if (process.argv.includes('--capture')) {
         return;
       }
       let content = item.body;
+      if (url.pathname === '/assets/js/phone-number-generator.min.js') {
+        content = Buffer.from(content.toString('utf8').replace(
+          "$('[data-toggle=\"tooltip\"]').tooltip()", "$.fn.tooltip && $('[data-toggle=\"tooltip\"]').tooltip()"
+        ));
+      }
       if (query && item.status === 200) {
         const articles = JSON.parse(await readFile(path.join(root, 'site', 'articles.json'), 'utf8'));
         const page = Math.max(1, parseInt(url.searchParams.get('paged'), 10) || 1);

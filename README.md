@@ -19,7 +19,7 @@ Dalam mode biasa, server mengambil aset publik yang belum tersedia saat pertama 
 
 `routes.json` memuat 3.603 jalur unik dari sitemap dalam 13 bahasa. Arsip juga menyertakan halaman blog yang ditemukan lewat navigasi. Pencarian blog lokal mencocokkan kata pada judul, ringkasan, dan alamat artikel.
 
-Generator memakai kode frontend publik. Fitur yang memerlukan server privat, termasuk pengiriman formulir, checkout Razorpay, dan aktivasi akun premium, memerlukan implementasi dan konfigurasi layanan tersendiri. Server lokal hanya melayani GET dan HEAD.
+Generator memakai kode frontend publik. Generator nomor telepon juga memiliki endpoint POST lokal untuk pilihan negara, kode panggilan, panjang digit, dan jumlah hasil. Pola di `phone-formats.json` berasal dari sampel keluaran publik. Pengiriman feedback, checkout Razorpay, dan aktivasi akun premium masih memerlukan implementasi dan konfigurasi layanan tersendiri.
 
 ## Arsip dan verifikasi
 
