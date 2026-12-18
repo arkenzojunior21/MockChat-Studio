@@ -15,6 +15,12 @@ Server mendengarkan di 127.0.0.1. Dalam mode biasa, aset publik yang belum ada d
 
 Untuk pratinjau lewat jaringan lokal, atur `MOCKCHAT_HOST` ke IP antarmuka LAN dan `MOCKCHAT_PUBLIC_URL` ke alamat yang dibuka perangkat, misalnya `http://192.168.1.20:4173`. Untuk domain HTTPS, tempatkan server di belakang reverse proxy yang mempertahankan header Host, dan atur `MOCKCHAT_PUBLIC_URL` ke origin HTTPS domain tersebut.
 
+## Pratinjau lewat Dev Tunnels
+
+Untuk membagikan pratinjau lokal, tambahkan `MOCKCHAT_DEV_TUNNEL_URL=https://contoh-4173.asse.devtunnels.ms` ke file `.env` di folder proyek. Gunakan alamat HTTPS persis dari panel Ports dan mulai ulang server setelah alamat berubah. Akses lokal tetap di `http://127.0.0.1:4173`. Browser menggunakan sesi terpisah untuk setiap alamat. Batasi akses tunnel ke penguji karena pratinjau memakai database lokal. Hapus pengaturan setelah pengujian dan hentikan tunnel.
+
+Pengaturan ini hanya aktif saat aplikasi terikat ke 127.0.0.1 di luar produksi tanpa `MOCKCHAT_PUBLIC_URL`.
+
 ## Produksi dengan Docker Compose
 
 1. Siapkan satu host dengan Docker Compose, arahkan DNS domain ke host, lalu buka port 80 dan 443 untuk Caddy. Jangan publikasikan port aplikasi 4173.

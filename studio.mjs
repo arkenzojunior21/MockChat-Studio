@@ -1,3 +1,4 @@
+import { parseEnv } from 'node:util';
 import { studioPage } from './design.mjs';
 import { design, serveDesign } from './design.mjs';
 import http from 'node:http';
@@ -38,13 +39,30 @@ const production = process.env.NODE_ENV === 'production';
 if (production && (!local.startsWith('https://') || !process.env.MOCKCHAT_DATA_DIR || !process.env.MOCKCHAT_SUPPORT_DIR)) {
   throw new Error('Production requires an HTTPS public URL and persistent data and support directories.');
 }
+let tunnelUrl;
+if (!production && !process.env.MOCKCHAT_PUBLIC_URL && bind === '127.0.0.1') {
+  let tunnel = process.env.MOCKCHAT_DEV_TUNNEL_URL;
+  if (tunnel === undefined) {
+    try {
+      tunnel = parseEnv(await readFile(new URL('./.env', import.meta.url), 'utf8')).MOCKCHAT_DEV_TUNNEL_URL;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  if (tunnel) {
+    if (!/^https:\/\/[a-z0-9-]+\.([a-z0-9-]+\.)?devtunnels\.ms\/?$/i.test(tunnel)) {
+      throw new Error('MOCKCHAT_DEV_TUNNEL_URL must be an HTTPS Dev Tunnel origin.');
+    }
+    tunnelUrl = new URL(tunnel);
+  }
+}
 const offline = production || process.env.MOCKCHAT_OFFLINE === '1';
 const refresh = process.argv.includes('--capture') && process.argv.includes('--refresh');
 if (refresh && offline) throw new Error('Refreshing requires a network connection.');
 if (!offline) await mkdir(cache, { recursive: true });
 
-function publicKey(url) {
-  if (url.origin !== local || /%2f|%5c|%2e/i.test(url.pathname)) return null;
+function publicKey(url, expectedOrigin = local) {
+  if (url.origin !== expectedOrigin || /%2f|%5c|%2e/i.test(url.pathname)) return null;
   if (/^\/(?:cdn-cgi\/|blog\/(?:wp-admin\/|wp-login\.php)|feedback-panel\/(?:admin|config)\.php)/i.test(url.pathname)) return null;
   if (routes.has(url.pathname) || blog.test(url.pathname)) return url.pathname;
   const trimmed = url.pathname.replace(/\/$/, '');
@@ -56,7 +74,7 @@ function publicKey(url) {
   return url.pathname + (/^\?(?:[\d.]+|(?:v|ver)=[\w.-]+)$/.test(url.search) ? url.search : '');
 }
 
-function localize(body, mime) {
+function localize(body, mime, local) {
   if (!/html|javascript|css|json|xml|svg/i.test(mime)) return body;
   let source = body.toString('utf8');
   // Preserve the current scheme and port in absolute URLs and inline JS configuration.
@@ -151,11 +169,19 @@ if (process.argv[2] === '--grant-editor') {
 } else {
   const db = await openAccounts();
   http.createServer(async (req, res) => {
-    if (req.headers.host !== new URL(local).host) {
-      res.writeHead(421).end('Open ' + local);
+    const host = req.headers.host?.toLowerCase();
+    const forwarded = req.headers['x-forwarded-host'];
+    const viaTunnel = tunnelUrl && forwarded === tunnelUrl.host &&
+      req.headers['x-forwarded-proto'] === 'https' && host === 'localhost:' + port;
+    const directTunnel = tunnelUrl && host === tunnelUrl.host && !forwarded;
+    const local = viaTunnel || directTunnel ? tunnelUrl.origin : publicUrl.origin;
+    if (!viaTunnel && !directTunnel && host !== publicUrl.host) {
+      res.writeHead(421).end('Open ' + publicUrl.origin);
       return;
     }
     try {
+      // Dev Tunnels rewrites both Host and same-site Origin to the loopback target.
+      if (viaTunnel && req.headers.origin === 'http://' + host) req.headers.origin = local;
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('X-Frame-Options','SAMEORIGIN');
       if (production) res.setHeader('Strict-Transport-Security','max-age=31536000');
@@ -195,7 +221,7 @@ if (process.argv[2] === '--grant-editor') {
         res.writeHead(501).end('This operation needs a local backend.');
         return;
       }
-      const key = publicKey(url);
+      const key = publicKey(url, local);
       if (key === null) {
         res.writeHead(404,{'Content-Type':'text/html; charset=utf-8'}).end(
           studioPage('Halaman tidak ditemukan','<a href="/">Kembali ke MOCKCHAT STUDIO</a>',user));
@@ -240,7 +266,7 @@ if (process.argv[2] === '--grant-editor') {
         content = Buffer.from(design(brandHtml(personalize(localizeSupport(html), url.pathname, user, session)),key,user));
         res.setHeader('Cache-Control', 'private, no-store');
       }
-      const body = localize(content, item.mime);
+      const body = localize(content, item.mime, local);
       res.writeHead(item.status, {
         'Content-Type': item.mime,
         'Content-Length': body.length,
