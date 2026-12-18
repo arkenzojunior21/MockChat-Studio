@@ -11,15 +11,32 @@ export async function openArchive(directory) {
     index = {};
   }
   const blocks = new Map();
+  // Frequently reused scripts and styles are scattered across compressed blocks.
+  const assets = new Map();
+  const inflight = new Map();
+  let bytes = 0;
   return async function readEntry(key) {
+    if (assets.has(key)) return assets.get(key);
     const location = index[key];
     if (!location) return null;
     const [block, start, length] = location;
     if (!blocks.has(block)) {
-      const data = brotliDecompressSync(await readFile(path.join(directory, block + '.br')));
+      if (!inflight.has(block)) inflight.set(block,
+        readFile(path.join(directory, block + '.br')).then(brotliDecompressSync).finally(()=>inflight.delete(block)));
+      const data = await inflight.get(block);
       if (blocks.size >= 4) blocks.delete(blocks.keys().next().value);
       blocks.set(block, data);
     }
-    return blocks.get(block).subarray(start, start + length);
+    const entry = blocks.get(block).subarray(start, start + length);
+    if (length < 1024*1024 && !entry.subarray(0,9).equals(Buffer.from('text/html')) && !assets.has(key)) {
+      while (bytes + length > 48*1024*1024) {
+        const oldest = assets.keys().next().value;
+        bytes -= assets.get(oldest).length;
+        assets.delete(oldest);
+      }
+      bytes += length;
+      assets.set(key,Buffer.from(entry));
+    }
+    return entry;
   };
 }

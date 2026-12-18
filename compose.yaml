@@ -1,0 +1,32 @@
+services:
+  studio:
+    build: .
+    restart: unless-stopped
+    init: true
+    shm_size: 512mb
+    volumes:
+      - studio_data:/data
+    environment:
+      MOCKCHAT_PUBLIC_URL: https://${DOMAIN:?Set DOMAIN}
+      MOCKCHAT_TRUST_PROXY: "1"
+      MOCKCHAT_PAYMENT_MODE: ${MOCKCHAT_PAYMENT_MODE:-disabled}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      NOWPAYMENTS_API_KEY: ${NOWPAYMENTS_API_KEY:-}
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      studio:
+        condition: service_healthy
+volumes:
+  studio_data:
+  certificates:

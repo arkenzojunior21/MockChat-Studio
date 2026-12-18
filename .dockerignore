@@ -1,0 +1,11 @@
+*
+!*.mjs
+!*.js
+!*.css
+!package*.json
+!phone-formats.json
+!routes.json
+!site/
+!site/**
+*.test.mjs
+verify*.mjs

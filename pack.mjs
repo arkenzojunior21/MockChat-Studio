@@ -1,12 +1,15 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { brotliCompressSync, constants, gunzipSync } from 'node:zlib';
 import { articleMetadata } from './blog.mjs';
+import { openArchive } from './archive.mjs';
+import { randomUUID } from 'node:crypto';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const destination = path.join(root, 'site');
+const existing = process.argv.includes('--refresh') ? await openArchive(destination) : null;
 const articles = new Map();
 try {
   for (const article of JSON.parse(await readFile(path.join(destination, 'articles.json'), 'utf8'))) {
@@ -58,13 +61,19 @@ for (const key of files) {
       if (article) articles.set(article.path, article);
     }
   }
-  if (index[key]) continue;
+  if (index[key] && (!existing || (await existing(key)).equals(entry))) continue;
   if (offset + entry.length > 12 * 1024 * 1024) await flush();
   keys.push([key, offset, entry.length]);
   parts.push(entry);
   offset += entry.length;
 }
 await flush();
-await writeFile(path.join(destination, 'index.json'), JSON.stringify(index));
-await writeFile(path.join(destination, 'articles.json'), JSON.stringify([...articles.values()].sort((a,b) => b.published.localeCompare(a.published))));
+async function publish(name, value) {
+  const target = path.join(destination, name);
+  const temp = target + '.' + randomUUID();
+  await writeFile(temp, JSON.stringify(value));
+  await rename(temp, target);
+}
+await publish('index.json', index);
+await publish('articles.json', [...articles.values()].sort((a,b) => b.published.localeCompare(a.published)));
 console.log(files.length, 'public responses in', block, 'blocks');

@@ -1,0 +1,6 @@
+{$DOMAIN} {
+  encode zstd gzip
+  reverse_proxy studio:4173 {
+    header_up X-Real-IP {remote_host}
+  }
+}

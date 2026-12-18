@@ -2,11 +2,25 @@
   "name": "mockchat-studio",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node studio.mjs",
     "capture": "node studio.mjs --capture",
     "pack": "node pack.mjs",
-    "test": "node verify.mjs"
+    "test": "node verify.mjs && node identity.test.mjs && node --test forms.test.mjs accounts.test.mjs billing.test.mjs editorial.test.mjs production.test.mjs",
+    "test:browser": "node verify-browser.mjs",
+    "refresh": "node studio.mjs --capture --refresh && node pack.mjs --refresh",
+    "test:journey": "node verify-account-browser.mjs",
+    "editor": "node studio.mjs --grant-editor"
+  },
+  "dependencies": {
+    "@faker-js/faker": "10.6.0",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "google-auth-library": "11.4.1",
+    "playwright-core": "^1.66.1",
+    "sanitize-html": "^2.19.0",
+    "sharp": "^0.35.6"
   }
 }

@@ -33,4 +33,14 @@ assert(articles.length > 0, 'Blog index is empty');
 const template = '<main id="primary" class="site-main">Nothing Found</main>';
 assert.match(searchBlog(template, articles, 'chat', 1), /class="post-box"/);
 assert.equal(searchBlog(template, articles, 'no-such-test-post-9865', 1), template);
+for (const article of articles) {
+  const metadata = [article.title, article.summary, article.path].join(' ').toLowerCase();
+  const bodyWord = article.keywords.split(' ').find(word => word.length >= 6 && !metadata.includes(word));
+  assert(bodyWord, 'Article body missing from search index: ' + article.path);
+  const results = Array.from({length: Math.ceil(articles.length / 10)}, (_, i) =>
+    searchBlog(template, articles, bodyWord, i + 1)).join('');
+  assert(results.includes('href="' + article.path + '"'), 'Body search missed ' + article.path);
+  assert(results.includes('<span class="post-metadate">' + article.date + '</span>'));
+  assert(results.includes('<span class="data-comments">' + article.comments + '</span>'));
+}
 console.log(`Verified ${routes.length} sitemap pages, ${Object.keys(index).length} archive entries and ${articles.length} blog articles.`);
