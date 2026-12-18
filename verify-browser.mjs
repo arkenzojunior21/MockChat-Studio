@@ -27,6 +27,13 @@ async function scan(route) {
     assert.equal(response.status(), 200);
     assert((await page.title()).includes('MOCKCHAT STUDIO'));
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    if (route.startsWith('/blog/')) {
+      await page.locator('.ms-story-link').first().waitFor();
+      await page.locator('.ms-story-link img').evaluateAll(images=>Promise.all(images.map(img=>{
+        img.loading='eager';
+        return img.decode();
+      })));
+    }
   } catch (error) {
     record(route, error.message);
   } finally {
@@ -60,6 +67,9 @@ try {
   if (!process.argv.includes('--exports-only')) {
     const routes = JSON.parse(await readFile(new URL('./routes.json',import.meta.url),'utf8')).filter(
       path => path === '/blog/' || (path.split('/').length === 2 && !/^\/[a-z]{2}$/.test(path)));
+    if (process.argv.includes('--blog-only')) routes.splice(0,routes.length,'/blog/');
+    const articles = JSON.parse(await readFile(new URL('./site/articles.json',import.meta.url),'utf8'));
+    for(let i=2;i<=Math.ceil(articles.length/9);i++) routes.push('/blog/?paged='+i);
     const total = routes.length;
     let checked = 0;
     async function worker() {

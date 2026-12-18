@@ -1,7 +1,9 @@
+import { searchBlog } from './blog.mjs';
+import { coast } from './coast.mjs';
 import { gateways } from './billing.mjs';
 import { readFile } from 'node:fs/promises';
 
-const files = new Map();
+const files = new Map([['/coast.svg',{mime:'image/svg+xml',bytes:Buffer.from(coast())}]]);
 for (const [url, filename, mime] of [
   ['/studio.css','studio.css','text/css'],
   ['/studio-ui.js','studio-ui.js','text/javascript'],
@@ -19,30 +21,61 @@ const langs = {en:'English',id:'Indonesia',es:'Español',de:'Deutsch',fr:'Franç
 const localized = path => langs[path.split('/')[1]] ? path.split('/')[1] : 'en';
 const home = code => code==='en'?'/':'/'+code;
 const theme = '<link rel="stylesheet" href="/studio.css"><script src="/studio-ui.js" defer></script>';
-const logo = '<span class="ms-mark" aria-hidden="true"><b></b></span><span>MOCKCHAT <strong>STUDIO</strong></span>';
 
-export function navigation(user,path='/') {
+const names = 'search menu x globe chevron-down compass bookmark history messages-square panels-top-left camera phone database book-open life-buoy arrow-up-right arrow-right layout-grid list layers smartphone'.split(' ');
+const icons = new Map(await Promise.all(names.map(async name=>{
+  const data=await readFile(new URL('./node_modules/lucide-static/icons/'+name+'.svg',import.meta.url),'utf8');
+  return [name,data.slice(data.indexOf('<svg')).replace('<svg','<svg aria-hidden="true"')];
+})));
+const ico=name=>icons.get(name);
+const logo='<img width="34" height="34" alt="" src="/mockchat-icon.svg"><span>MOCKCHAT <strong>STUDIO</strong></span>';
+const groups={chat:['messages-square','Chat'],lists:['panels-top-left','Status & daftar'],social:['camera','Media sosial'],calls:['phone','Panggilan'],data:['database','Data uji']};
+const library={all:['compass','Jelajahi'],saved:['bookmark','Favorit'],recent:['history','Terakhir dibuka']};
+function rail(lang){
+  const links=items=>Object.entries(items).map(([key,[icon,label]])=>`<a data-filter="${key}" href="${home(lang)}#${key}" aria-pressed="${key==='all'}">${ico(icon)}${label}</a>`).join('');
+  return `<nav class="ms-rail" aria-label="Pustaka simulator">${links(library)}<h2>Kategori</h2>${links(groups)}
+    <hr><a href="/blog/">${ico('book-open')}Blog</a><a href="/contact">${ico('life-buoy')}Bantuan</a></nav>`;
+}
+export function navigation(user,path='/',catalog=false){
   const lang=localized(path);
   const suffix=path.replace(/^\/(?:id|de|es|tr|pt|ar|fr|fa|hi|ru|ja|zh)(?=\/|$)/,'');
   const localSuffix=/^\/(?:fake-|pricing|imei-|user-face|password-)/.test(suffix)?suffix:'';
   const options=Object.entries(langs).map(([code,label])=>'<a hreflang="'+code+'" href="'+(code==='en'?'':'/'+code)+(localSuffix|| (code==='en'?'/':''))+'">'+label+'</a>').join('');
-  return `<div class="ms-head"><div class="ms-wrap">
+  return `<div class="ms-head" data-home="${home(lang)}">
+    <button type="button" class="ms-menu" aria-label="Menu">${ico('menu')}</button>
     <a class="ms-logo" href="${home(lang)}">${logo}</a>
-    <nav aria-label="Menu utama"><a href="${home(lang)}#catalog">Simulator</a><a href="/blog/">Blog</a><a href="/pricing">Premium</a></nav>
-    <div class="ms-actions"><details><summary aria-label="Bahasa">${lang.toUpperCase()} <span></span></summary><div>${options}</div></details>
+    ${catalog?'':'<a class="ms-index" href="'+home(lang)+'">'+ico('compass')+'Simulator</a>'}
+    <label class="ms-search" for="tool-query">${ico('search')}<input type="search" id="tool-query" aria-label="Cari simulator" placeholder="Cari simulator atau aplikasi…" autocomplete="off"><kbd>Ctrl K</kbd></label>
+    <div class="ms-actions"><a href="/pricing" class="ms-plus">${ico('layers')}Premium</a>
+    <details><summary aria-label="Bahasa simulator">${ico('globe')}${lang.toUpperCase()}${ico('chevron-down')}</summary><div>${options}</div></details>
     <a class="ms-primary" href="${user?'/account':'/login'}">${user?'Akun saya':'Masuk'}</a></div>
-  </div></div>`;
+  </div>
+  <dialog class="ms-drawer"><button type="button" aria-label="Tutup menu">${ico('x')}</button>${rail(lang)}<a href="/pricing">Premium</a></dialog>
+  <dialog class="ms-picker"><div><b>Cari simulator</b><button type="button" aria-label="Tutup pencarian">${ico('x')}</button></div>
+    <input type="search" placeholder="Ketik nama aplikasi" aria-label="Pencarian cepat"><section></section></dialog>`;
 }
-const footer = '<div class="ms-bottom"><div class="ms-wrap"><a class="ms-logo" href="/">'+logo+'</a><a href="/about">Tentang</a><a href="/contact">Bantuan</a><a href="/privacy">Privasi</a><a href="/disclaimer">Aturan penggunaan</a><a href="/refund-policy">Pengembalian dana</a></div></div>';
-const scene = `<div class="ms-scene" aria-hidden="true"><div class="ms-paper"><div class="ms-poster"><b>Sabtu<br>di Kota.</b><i></i></div><span>STUDIO KOTA &nbsp; / &nbsp; 16.00</span></div><div class="ms-thread">
-<div class="ms-thread-head"><span>R</span><b>Raka</b><small>16.02</small></div>
-<div class="ms-in">Posternya sudah siap?</div><div class="ms-out">Sudah. Ini versi finalnya.</div><div class="ms-in">Pas! Sampai Sabtu.</div></div></div>`;
-
-export function studioPage(title,content,user,split=false,path='/') {
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.includes('MOCKCHAT STUDIO')?title:title+' · MOCKCHAT STUDIO'}</title><link rel="icon" href="/mockchat-icon.svg">${theme}</head><body class="ms-page">${navigation(user,path)}<main class="ms-wrap ms-content ${split?'ms-split':''}"><section class="ms-form"><h1>${title}</h1>${content}</section>${split?scene:''}</main>${footer}</body></html>`;
+const footer=`<div class="ms-bottom"><a class="ms-logo" href="/">${logo}</a>
+  <a href="/about">Tentang</a><a href="/blog/">Blog</a><a href="/contact">Bantuan</a><a href="/privacy">Privasi</a><a href="/disclaimer">Aturan penggunaan</a><a href="/refund-policy">Pengembalian dana</a></div>`;
+const examples=[
+  ['WhatsApp Chat','fake-whatsapp-chat-generator','Udah sampai mana?','Di depan pantai. Biru banget!','Tunggu, aku nyusul.'],
+  ['Instagram DM','fake-instagram-chat-generator','Lokasi fotonya di mana?','Di ujung dermaga.','Besok ke sana lagi, yuk!'],
+  ['iMessage','fake-iphone-text-messenger-generator','Jadi naik kapal sore ini?','Iya, berangkat jam lima.','Aku bawain kamera.']
+];
+const conversation=(row,i)=>`<div class="ms-talk" aria-hidden="true" ${i?'hidden':''}><span>${row[2]} <small>16.20</small></span><span>${row[3]} <small>16.21</small></span><span>${row[4]} <small>16.22</small></span></div>`;
+const scene=`<div class="ms-art">${conversation(examples[0],0)}</div>`;
+function hero(lang){
+  return `<section class="ms-hero" aria-label="Contoh percakapan"><div class="ms-copy"><h1>Buat percakapan<br>versimu.</h1>
+    <div aria-live="polite">${examples.map(([label,slug],i)=>`<a ${i?'hidden':''} href="${lang==='en'?'':'/'+lang}/${slug}">Buka ${label} ${ico('arrow-right')}</a>`).join('')}</div></div>
+    ${examples.map(conversation).join('')}
+    <div class="ms-slides">${examples.map(([label],i)=>`<button type="button" aria-label="${label}" aria-pressed="${!i}"></button>`).join('')}</div></section>`;
 }
-
-const groups={chat:'Chat',lists:'Status & daftar',social:'Media sosial',calls:'Panggilan',data:'Data uji'};
+function doc(title,body,extra=''){
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.includes('MOCKCHAT STUDIO')?title:title+' · MOCKCHAT STUDIO'}</title><link rel="icon" href="/mockchat-icon.svg">${extra}${theme}</head><body class="ms-page">${body}${footer}</body></html>`;
+}
+export function studioPage(title,content,user,split=false,path='/'){
+  const type=title==='Premium'?'pricing':split?'auth':/Redaksi|artikel/.test(title)?'admin':content.includes('<textarea')?'story':'account';
+  return doc(title,navigation(user,path)+`<main class="ms-content ms-${type}"><section class="ms-form"><h1>${title}</h1>${content}</section>${split?scene:''}</main>`);
+}
 const emoji = /\p{Regional_Indicator}{2}|(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*|[0-9#*]\uFE0F?\u20E3/gu;
 export function cleanText(value){return value.replace(emoji,'');}
 
@@ -57,27 +90,47 @@ function directory(html,path,user) {
       const desc=inner.match(/class="fdh-card-desc">([\s\S]*?)<\/span>/)?.[1]||'';
       const icon=inner.match(/<span class="fdh-ico [^>]+>(.*?)<\/span>/)?.[1]||'';
       if (!label || cards.has(slug)) continue;
-      cards.set(slug,`<a class="ms-tool" data-group="${category}" href="${new URL(href,'https://fakedetail.com').pathname}"><span class="ms-app">${icon}</span><span><strong>${cleanText(label)}</strong><small>${cleanText(desc)}</small></span></a>`);
+      cards.set(slug,`<div class="ms-entry"><a class="ms-tool" data-group="${category}" href="${new URL(href,'https://fakedetail.com').pathname}"><span class="ms-app">${icon.includes("fa-brands")?icon:ico(groups[category]?.[0]||"smartphone")}</span><span><strong>${cleanText(label)}</strong><small>${cleanText(desc)}</small></span></a><button type="button" class="ms-pin" aria-label="Favorit" aria-pressed="false">${ico("bookmark")}</button></div>`);
     }
   }
-  const tabs=Object.entries({all:'Semua',...groups}).map(([key,label])=>`<button type="button" aria-pressed="${key==='all'}" data-filter="${key}">${label}</button>`).join('');
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOCKCHAT STUDIO</title><link rel="icon" href="/mockchat-icon.svg"><link rel="stylesheet" href="/assets/css/all.min.css?17122623">${theme}</head>
-  <body class="ms-page">${navigation(user,path)}<main class="ms-wrap"><section class="ms-hero"><div><h1>Bikin cerita<br>lewat <em>layar.</em></h1><p>Susun percakapan, unggahan, atau panggilan. Lihat pratinjau dan unduh hasilnya sebagai gambar atau video.</p>
-  <a class="ms-primary" href="${lang==='en'?'':'/'+lang}/fake-whatsapp-chat-generator">Buat chat</a></div>${scene}</section>
-  <section id="catalog"><div class="ms-bar"><h2>Pilih simulator</h2><label class="ms-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="tool-query" aria-label="Cari simulator" placeholder="Cari aplikasi atau jenis layar"></label></div>
-  <div class="ms-filters">${tabs}</div><p id="tool-status" role="status" hidden></p><div class="ms-grid" lang="${lang}">${[...cards.values()].join('')}</div>
-  <button id="more-tools" hidden>Tampilkan lebih banyak</button></section></main>${footer}</body></html>`;
+  return doc('MOCKCHAT STUDIO',navigation(user,path,true)+`<div class="ms-desk">${rail(lang)}<main>
+    ${hero(lang)}<section id="catalog"><div class="ms-bar"><h2>Semua simulator</h2><span id="tool-status" role="status">${cards.size}</span>
+    <select aria-label="Urutkan simulator"><option value="default">Rekomendasi</option><option value="az">Nama A–Z</option><option value="za">Nama Z–A</option></select>
+    <div class="ms-layout"><button aria-label="Kisi" aria-pressed="true">${ico('layout-grid')}</button><button aria-label="Daftar" aria-pressed="false">${ico('list')}</button></div></div>
+    <div class="ms-grid" lang="${lang}">${[...cards.values()].join('')}</div><p class="ms-empty" hidden></p>
+    <button id="more-tools" hidden>Tampilkan lebih banyak ${ico('chevron-down')}</button></section></main></div>`,'<link rel="stylesheet" href="/assets/css/all.min.css?17122623">');
 }
 
 export function design(html,path,user){
   if(/^\/(?:id|de|es|tr|pt|ar|fr|fa|hi|ru|ja|zh)?$/.test(path)) return directory(html,path,user);
+  if(/\/contact$/.test(path)) return studioPage('Hubungi kami',`<p>Jelaskan kendala yang kamu temui dan nama simulator yang sedang dipakai. Pesan masuk ke kotak bantuan studio.</p>
+    <form method="post" class="contact-form"><label>Nama<input required name="username" autocomplete="name" maxlength="200"></label><label>Email<input required type="email" name="usermail" autocomplete="email" maxlength="254"></label>
+    <label>Subjek<input required name="usersubject" maxlength="500"></label><label>Pesan<textarea required name="usermsg" maxlength="8192"></textarea></label><button>Kirim pesan</button></form>`,user,false,path);
   if(/\/pricing$/.test(path)) return studioPage('Premium',`<p>Satu kali bayar untuk satu tahun. Tanpa perpanjangan otomatis.</p>
     <div class="ms-price">US$29.99 <small>/ tahun</small></div>
     <ul><li>Rekam dan unduh video tanpa watermark</li><li>Ekspor gambar resolusi tinggi</li><li>Simpan hingga 100 proyek dan 200 berkas media per simulator</li></ul>
     ${gateways().length ? '<a class="ms-primary pricing-get-started" href="/checkout">Pilih Premium</a>' : '<p>Pendaftaran Premium belum dibuka. Simulator gratis tetap tersedia.</p><a href="/#catalog">Lihat simulator</a>'}<p><a href="/contact">Pertanyaan tentang paket?</a></p>`,user,true,path);
+  const kind=path.startsWith('/blog/')?'blog':/\/(about|privacy|disclaimer|changelogs|refund-policy|write-for-us)$/.test(path)?'info':html.includes('fd-tool-nav-head')?'editor':'data';
   return html.replace(/<title>[^<]*<\/title>/gi,cleanText).replace(/<\/head>/i,theme+'</head>')
-    .replace(/<body\b[^>]*>/i,m=>m+navigation(user,path))
+    .replace(/<body\b[^>]*>/i,m=>m.slice(0,-1)+' data-studio="'+kind+'">'+navigation(user,path))
     .replace(/<\/body>/i,footer+'</body>')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<[^>]*>|[^<]+/gi, part =>
       /^<script/i.test(part)&&/googletagmanager\.com|cloudflareinsights\.com|challenges\.cloudflare\.com/i.test(part)&&part.length<2500?'':part);
+}
+
+export function blogIndex(user,articles,query,page,hasImage=()=>true){
+  const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+  const matches=searchBlog(articles,query);
+  const link=(i,label)=>`<a href="/blog/?s=${encodeURIComponent(query)}&amp;paged=${i}">${label}</a>`;
+  const start=(page-1)*9;
+  const rows=matches.slice(start,start+9).map(a=>{
+    const image=a.image.startsWith('https://fakedetail.com/')?new URL(a.image).pathname:'';
+    const cover=image&&hasImage(image) ? `<img src="${escape(image)}" loading="lazy" alt="">` :
+      `<span class="ms-cover" aria-hidden="true">${ico(/chat|whatsapp/.test(a.path)?'messages-square':/privacy|anonymous/.test(a.path)?'globe':'layers')}</span>`;
+    return `<a class="ms-story-link" href="${escape(a.path)}">${cover}<small>${escape(a.date)}</small><h2>${a.title.replaceAll('<','&lt;')}</h2><p>${a.summary.replaceAll('<','&lt;')}</p></a>`;
+  }).join('');
+  return doc('Blog',navigation(user)+`<main class="ms-journal">
+    <div><h1>Blog</h1><form action="/blog/"><input type="search" name="s" value="${escape(query)}" placeholder="Cari artikel" aria-label="Cari artikel"><button aria-label="Cari">${ico('search')}</button></form></div>
+    <section>${rows||'<p>Artikel tidak ditemukan. <a href="/blog/">Lihat semua artikel</a></p>'}</section>
+    <nav>${page>1?link(page-1,'Sebelumnya'):''}${start+9<matches.length?link(page+1,'Selanjutnya'):''}</nav></main>`);
 }

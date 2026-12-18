@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import net from 'node:net';
@@ -53,6 +53,27 @@ try {
   await page.locator('[name=password]').fill('sample password for this test');
   await page.getByRole('button',{name:'Masuk',exact:true}).click();
   await page.waitForURL('**/account');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  execFileSync(process.execPath,['studio.mjs','--grant-editor','browser-test'],{
+    cwd:new URL('.',import.meta.url),windowsHide:true,
+    env:{...process.env,NODE_ENV:'test',MOCKCHAT_DATA_DIR:dir,MOCKCHAT_SUPPORT_DIR:dir,MOCKCHAT_DEV_TUNNEL_URL:''}
+  });
+  await page.reload();
+  await page.locator('a[href="/studio-admin"]').click();
+  await page.getByText('Kotak masuk dukungan').click();
+  await page.getByText('Belum ada pesan.').waitFor();
+  await page.getByRole('link',{name:'Tulis artikel'}).click();
+  await page.locator('[name=slug]').fill('studio-test');
+  await page.locator('[name=title]').fill('Verifikasi editorial');
+  await page.locator('[name=body]').fill('Artikel khusus integrasi browser.');
+  await page.locator('[name=publish]').check();
+  await page.getByRole('button',{name:'Simpan',exact:true}).click();
+  await page.waitForURL('**/studio-admin');
+  await page.goto(base+'/blog/');
+  await page.getByRole('searchbox',{name:'Cari artikel'}).fill('Verifikasi editorial');
+  await page.getByRole('searchbox',{name:'Cari artikel'}).press('Enter');
+  await page.locator('.ms-story-link').first().click();
+  await page.waitForURL('**/blog/studio/studio-test');
   const render=await page.request.post(base+'/api/render/image',{headers:{Origin:base},data:{
     v:1,width:200,height:70,format:'webp',styles:[],resources:[],
     markup:'<div data-fd-sr-root style="width:200px;height:70px;background:teal">Preview</div>'
@@ -64,12 +85,28 @@ try {
   assert.match(await page.locator('.ms-head .ms-logo').innerText(),/MOCKCHAT STUDIO/);
   assert(await page.locator('.ms-tool').count()>250);
   assert.doesNotMatch(await page.locator('body').innerText(),/\p{Emoji_Presentation}/u);
-  await page.locator('[data-filter=calls]').click();
+  await page.locator('.ms-slides button').nth(1).click();
+  assert.match(await page.locator('.ms-copy a:visible').innerText(),/Instagram/);
+  await page.locator('.ms-pin:visible').first().click();
+  await page.locator('.ms-menu').click();
+  await page.locator('.ms-drawer [data-filter=saved]').click();
+  await page.waitForURL('**/id#saved');
+  await page.waitForFunction(()=>document.querySelector('#tool-status').textContent==='1');
+  assert.equal(await page.locator('.ms-tool:visible').count(),1);
+  await page.locator('.ms-menu').click();
+  await page.locator('.ms-drawer [data-filter=calls]').click();
+  await page.waitForFunction(()=>document.querySelector('.ms-bar h2').textContent==='Panggilan');
   await page.locator('#tool-query').fill('whatsapp');
   assert(await page.locator('.ms-tool:visible').count()>0);
   assert.equal(await page.locator('.ms-tool:visible:not([data-group=calls])').count(),0);
   await page.setViewportSize({width:1280,height:800});
   await page.goto(base+'/id/fake-name-generator');
+  await page.keyboard.press('Control+k');
+  const picker=page.locator('.ms-picker');
+  await picker.locator('input').fill('whatsapp');
+  await picker.locator('a').first().waitFor();
+  await page.keyboard.press('Escape');
+  await picker.waitFor({state:'hidden'});
   await page.locator('[name=gender]').selectOption('female');
   await page.locator('input[name=send]').click();
   await page.waitForLoadState('load');
@@ -95,7 +132,7 @@ try {
   await page.getByRole('button',{name:'Download Video',exact:true}).last().click({timeout:120000});
   const video=await readFile(await (await event).path());
   assert.equal(video.readUInt32BE(0),0x1a45dfa3);
-  console.log('Verified account checkout, login, branding, Premium renderer, identity JSON/CSV/PNG and recorded WebM.');
+  console.log('Verified account checkout, login, admin publishing, blog search, favorites, category filtering, quick search, branding, Premium renderer, identity JSON/CSV/PNG and recorded WebM.');
 } finally {
   await browser?.close();
   if(preview.exitCode===null && preview.signalCode===null){

@@ -15,7 +15,7 @@ export async function openArchive(directory) {
   const assets = new Map();
   const inflight = new Map();
   let bytes = 0;
-  return async function readEntry(key) {
+  async function readEntry(key) {
     if (assets.has(key)) return assets.get(key);
     const location = index[key];
     if (!location) return null;
@@ -38,5 +38,7 @@ export async function openArchive(directory) {
       assets.set(key,Buffer.from(entry));
     }
     return entry;
-  };
+  }
+  readEntry.has = key => Object.hasOwn(index,key);
+  return readEntry;
 }

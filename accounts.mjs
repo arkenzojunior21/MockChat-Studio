@@ -246,8 +246,18 @@ export async function accountRoute(req, res, url, db, user, local) {
   } else if (route === '/account') {
     const until = expiry(db, user.id);
     const active = until > Date.now();
-    page(res, 'Akun MOCKCHAT STUDIO', `<p>${escape(user.name)}</p><p>${active ? 'Premium' + (paymentMode()==='live' ? '' : ' (uji)') + ' sampai ' + new Date(until).toISOString().slice(0,10) : 'Paket Gratis'}</p>
-    <p><a href="/pricing">Lihat paket Premium</a> · <a href="/">Buka generator</a></p>${isEditor(db,user)?'<p><a href="/studio-admin">Redaksi dan inbox dukungan</a></p>':''}<form action="/logout" method="post"><button>Keluar</button></form>`);
+    const plan = active ? 'Premium' + (paymentMode()==='live' ? '' : ' (uji)') : 'Paket Gratis';
+    const quota=active ? limits.premium : limits.free;
+    const expiryDate=new Date(until).toISOString().slice(0,10);
+    page(res, 'Akun MOCKCHAT STUDIO', `<div class="ms-profile">
+      <div class="ms-identity"><b>${escape(Array.from(user.name)[0].toUpperCase())}</b><strong>${escape(user.name)}</strong>
+        <form action="/logout" method="post"><button>Keluar</button></form></div>
+      <div class="ms-plan"><h2>${plan}</h2>
+        ${active ? '<p>Aktif sampai <time datetime="'+expiryDate+'">'+expiryDate+'</time></p>' : ''}
+        <p>Kamu bisa menyimpan ${quota.records} proyek dan ${quota.library} berkas media per simulator.</p>
+        <a href="/pricing">Detail Premium</a></div>
+      <nav><a href="/">Buka simulator</a><a href="/#saved">Favorit di browser ini</a><a href="/#recent">Terakhir dibuka</a>
+      ${isEditor(db,user)?'<a href="/studio-admin">Redaksi dan kotak masuk</a>':''}</nav></div>`);
   } else {
     try {
       if (post && route === '/checkout') {

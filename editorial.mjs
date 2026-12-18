@@ -112,10 +112,14 @@ export async function editorialRoute(req,res,url,db,user) {
   } else if(route==='/studio-admin'&&!post){
     const rows=db.prepare('SELECT slug,title,published FROM articles ORDER BY edited DESC').all();
     const pending=db.prepare('SELECT * FROM comments WHERE approved=0 ORDER BY id').all();
-    page(res,'Redaksi MOCKCHAT STUDIO','<a href="/studio-admin/edit">Tulis artikel</a><h2>Artikel studio</h2>'+
-      rows.map(r=>'<p><a href="/studio-admin/edit?slug='+r.slug+'">'+esc(r.title)+'</a> · '+(r.published?'Terbit':'Draf')+'</p>').join('')+
-      '<h2>Moderasi komentar</h2>'+pending.map(c=>`<article><b>${esc(c.author)}</b><blockquote>${esc(c.body)}</blockquote><form action="/studio-admin/moderate" method="post"><input type="hidden" name="id" value="${c.id}"><button name="action" value="approve">Terbitkan</button> <button name="action" value="reject">Tolak</button></form></article>`).join('')+
-      '<h2>Inbox dukungan</h2>'+await inbox());
+    const stories=rows.map(r=>`<p><a href="/studio-admin/edit?slug=${r.slug}">${esc(r.title)}</a> · ${r.published?'Terbit':'Draf'}</p>`).join('');
+    const moderation=pending.map(c=>`<article><b>${esc(c.author)}</b><blockquote>${esc(c.body)}</blockquote>
+      <form action="/studio-admin/moderate" method="post"><input type="hidden" name="id" value="${c.id}">
+      <button name="action" value="approve">Terbitkan</button><button name="action" value="reject">Tolak</button></form></article>`).join('');
+    page(res,'Redaksi MOCKCHAT STUDIO',`<a class="ms-primary" href="/studio-admin/edit">Tulis artikel</a>
+      <details open><summary>Artikel studio (${rows.length})</summary>${stories||'<p>Belum ada artikel.</p>'}</details>
+      <details ${pending.length?'open':''}><summary>Moderasi komentar (${pending.length})</summary>${moderation||'<p>Tidak ada komentar yang menunggu.</p>'}</details>
+      <details><summary>Kotak masuk dukungan</summary>${await inbox()||'<p>Belum ada pesan.</p>'}</details>`);
   } else page(res,'Halaman tidak ditemukan','',404);
   return true;
 }

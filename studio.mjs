@@ -1,6 +1,6 @@
 import { parseEnv } from 'node:util';
 import { studioPage } from './design.mjs';
-import { design, serveDesign } from './design.mjs';
+import { design, serveDesign, blogIndex } from './design.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { openArchive } from './archive.mjs';
-import { searchBlog, templatePath } from './blog.mjs';
+import { templatePath } from './blog.mjs';
 import { generatePhoneNumbers } from './phone.mjs';
 import { accountRoute, clientSession, currentUser, openAccounts, personalize } from './accounts.mjs';
 import { brandHtml, brandIcon, brandTranslations } from './brand.mjs';
@@ -227,8 +227,18 @@ if (process.argv[2] === '--grant-editor') {
           studioPage('Halaman tidak ditemukan','<a href="/">Kembali ke MOCKCHAT STUDIO</a>',user));
         return;
       }
-      const query = key === '/blog/' && url.searchParams.get('s')?.trim().slice(0, 200);
-      const item = await load(query ? templatePath : key);
+      if (key === '/blog/') {
+        const query = url.searchParams.get('s')?.trim().slice(0,200) || '';
+        const articles = JSON.parse(await readFile(path.join(root,'site','articles.json'),'utf8'));
+        const page = Math.max(1, parseInt(url.searchParams.get('paged'),10) || 1);
+        const body = blogIndex(user,[...publishedArticles(db),...articles],query,page,
+          image => readArchive.has(createHash('sha256').update(image).digest('hex')));
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store',
+          'Content-Security-Policy':"default-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'"});
+        res.end(req.method==='HEAD'?undefined:body);
+        return;
+      }
+      const item = await load(key);
       if (item.location) {
         res.writeHead(item.status, { Location: item.location }).end();
         return;
@@ -244,17 +254,6 @@ if (process.argv[2] === '--grant-editor') {
         content = Buffer.from(content.toString('utf8').replace(
           "$('[data-toggle=\"tooltip\"]').tooltip()", "$.fn.tooltip && $('[data-toggle=\"tooltip\"]').tooltip()"
         ));
-      }
-      if (query && item.status === 200) {
-        const articles = JSON.parse(await readFile(path.join(root, 'site', 'articles.json'), 'utf8'));
-        const page = Math.max(1, parseInt(url.searchParams.get('paged'), 10) || 1);
-        content = Buffer.from(searchBlog(content.toString('utf8'), [...publishedArticles(db),...articles], query, page));
-      } else if (key === '/blog/' && item.status === 200) {
-        const articles = publishedArticles(db);
-        if (articles.length) {
-          const list = '<section class="container"><h2>Artikel MOCKCHAT STUDIO</h2>'+articles.map(a=>'<p><a href="'+a.path+'">'+a.title+'</a></p>').join('')+'</section>';
-          content = Buffer.from(content.toString('utf8').replace(/<section class="main-banner/, match=>list+match));
-        }
       }
       if (/text\/html/i.test(item.mime)) {
         let html = content.toString('utf8');

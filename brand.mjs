@@ -1,5 +1,5 @@
 const name = 'MOCKCHAT STUDIO';
-export const brandIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#125845" d="M12 0h24q12 0 12 12v24q0 12-12 12H0V12Q0 0 12 0"/><path d="M15 18h22M11 30h22" stroke="#e5f897" stroke-width="5"/></svg>';
+export const brandIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#86adff" d="M3 16q0-7 7-7h16q7 0 7 7v10q0 7-7 7H12l-9 6Z"/><path fill="#2357e8" d="M8 9q0-7 7-7h16q7 0 7 7v22l-8-5H15q-7 0-7-7Z"/><path d="M15 11h16M15 17h10" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>';
 
 export function brandTranslations(json) {
   return JSON.stringify(JSON.parse(json), (_, value) => typeof value === 'string' && !/(https?:\/\/|@|<script)/i.test(value) ? copy(value) : value);

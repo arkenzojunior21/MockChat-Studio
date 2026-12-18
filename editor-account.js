@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (active) return active.focus();
     const dialog = document.createElement('dialog');
     active = dialog;
-    dialog.style.cssText = 'border:1px solid #bed8dc;border-radius:16px;padding:24px;max-width:min(420px,92vw);color:#172640';
+    dialog.className = 'ms-account-modal';
     dialog.innerHTML = '<h2>MOCKCHAT STUDIO</h2><p></p><a target="_blank" rel="noopener"></a> <button type="button">Tutup</button>';
     const link = dialog.querySelector('a');
     link.href = checkout ? '/checkout' : '/login';
