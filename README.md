@@ -21,6 +21,10 @@ Dalam mode biasa, server mengambil aset publik yang belum tersedia saat pertama 
 
 Generator memakai kode frontend publik. Generator nomor telepon juga memiliki endpoint POST lokal untuk pilihan negara, kode panggilan, panjang digit, dan jumlah hasil. Pola di `phone-formats.json` berasal dari sampel keluaran publik. Pengiriman feedback, checkout Razorpay, dan aktivasi akun premium masih memerlukan implementasi dan konfigurasi layanan tersendiri.
 
+## Daftar pekerjaan
+
+- [ ] Implementasikan generator identitas lokal. Uji tombol Generate dengan pilihan nama, negara, gender, dan rentang usia. Cocokkan data yang tampil dengan hasil unduhan gambar, JSON, dan CSV.
+
 ## Arsip dan verifikasi
 
 - `npm test` memeriksa checksum blok, batas setiap berkas, judul semua halaman sitemap, serta indeks pencarian blog.
